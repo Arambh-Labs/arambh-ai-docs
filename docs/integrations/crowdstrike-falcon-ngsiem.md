@@ -74,24 +74,12 @@ The API client must have the following API scopes:
 - Click **Create**
 - **Important:** Copy the Client ID and Client Secret immediately. The secret is shown only once
 
-### 2. Test API Access
-
-Request a token with the following curl command:
-
-```bash
-curl -X POST "https://api.crowdstrike.com/oauth2/token" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "client_id=your-client-id&client_secret=your-client-secret"
-```
-
-A successful response contains an `access_token`. Use the Server URL for your cloud in place of `https://api.crowdstrike.com`.
-
-### 3. Configure in Arambh AI
+### 2. Configure in Arambh AI
 
 - Navigate to **Integrations → CrowdStrike Falcon Next-Gen SIEM**
 - In the **Configurations** tab, click **Add Configuration**
 - Enter the **Server URL**, **Client ID** and **Client Secret**
-- Click **Save**. The health check confirms the credentials and checks that the API client has every scope listed under [Required Permissions](#required-permissions). To check the NGSIEM search scopes, it runs a search for one event over the last five minutes in `search-all` and then stops it
+- Click **Save**. The health check confirms the credentials and checks that the API client has every scope listed under [Required Permissions](#required-permissions).
 - In the **Actions** tab, enable the actions you want the platform to use
 
 ---
