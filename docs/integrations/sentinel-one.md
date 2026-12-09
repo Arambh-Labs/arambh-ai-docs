@@ -12,7 +12,7 @@ Integration with SentinelOne EDR platform for endpoint threat detection, investi
 
 **Category:** EDR (Endpoint Detection and Response)
 
-**Description:** Retrieve threats, investigate file hashes, run Deep Visibility queries, and fetch cloud detection alerts from SentinelOne.
+**Description:** Retrieve threats, investigate file hashes, hunt with Deep Visibility (S1QL 1.0) and PowerQuery (S1QL 2.0) queries, and fetch cloud detection alerts from SentinelOne.
 
 ---
 
@@ -26,7 +26,9 @@ Integration with SentinelOne EDR platform for endpoint threat detection, investi
   - [Get Threat Events](#4-get-threat-events)
   - [Get Events](#5-get-events)
   - [Get Events By Type](#6-get-events-by-type)
-  - [Get Alerts](#7-get-alerts)
+  - [Run PowerQuery](#7-run-powerquery)
+  - [Get Alerts](#8-get-alerts)
+- [Query Languages](#query-languages)
 - [Best Practices](#best-practices)
 - [FAQ](#faq)
 
@@ -38,7 +40,7 @@ Integration with SentinelOne EDR platform for endpoint threat detection, investi
 |-------|------|----------|-------------|
 | **Base URL** | String | Yes | SentinelOne management console URL (e.g., `https://your-tenant.sentinelone.net`) |
 | **API Token** | Password | Yes | SentinelOne API token generated from the management console |
-| **API Version** | String | Yes | SentinelOne API version (default: `v2.1`) |
+| **API Version** | String | Yes | SentinelOne API version (default: `v2.1`; `2.1` is accepted too) |
 
 ---
 
@@ -178,13 +180,13 @@ Get the list of events associated with a specific SentinelOne threat.
 
 ### 5. Get Events
 
-Run a Deep Visibility query on SentinelOne and return all matching events.
+Run a legacy S1QL 1.0 Deep Visibility query on SentinelOne and return all matching events. For PowerQuery (S1QL 2.0) syntax, use [Run PowerQuery](#7-run-powerquery).
 
 **Action:** `sentinel_one--get_events`
 
 #### Parameters
 
-- `query` (required): Deep Visibility PowerQuery string (e.g., `EventType = "Process Creation"`)
+- `query` (required): S1QL 1.0 query string (e.g., `EventType = "Process Creation"`)
 - `from_date` (required): Query start time in ISO 8601 format (e.g., `2024-01-01T00:00:00.000Z`)
 - `to_date` (required): Query end time in ISO 8601 format (e.g., `2024-01-02T00:00:00.000Z`)
 - `query_type` (optional): Comma-separated query types (e.g., `events,crossEvents`)
@@ -216,13 +218,13 @@ The action creates the Deep Visibility query, polls for completion every 20 seco
 
 ### 6. Get Events By Type
 
-Run a Deep Visibility query on SentinelOne and return events filtered by a specific event type.
+Run a legacy S1QL 1.0 Deep Visibility query on SentinelOne and return events filtered by a specific event type.
 
 **Action:** `sentinel_one--get_events_by_type`
 
 #### Parameters
 
-- `query` (required): Deep Visibility PowerQuery string
+- `query` (required): S1QL 1.0 query string
 - `from_date` (required): Query start time in ISO 8601 format
 - `to_date` (required): Query end time in ISO 8601 format
 - `event_type` (required): Event type to retrieve. Supported values: `dns`, `ip`, `url`, `file`, `process`, `registry`, `scheduled_task`, `network_actions`, `login`, `logout`
@@ -249,7 +251,45 @@ Run a Deep Visibility query on SentinelOne and return events filtered by a speci
 
 ---
 
-### 7. Get Alerts
+### 7. Run PowerQuery
+
+Run a SentinelOne PowerQuery (S1QL 2.0) and return the resulting rows. PowerQuery uses dotted field names (`src.process.cmdline`, `tgt.file.path`, `dst.ip.address`) and supports pipe commands such as `| group`, `| columns`, `| sort` and `| limit`, so it can return aggregated results as well as raw events.
+
+**Action:** `sentinel_one--run_powerquery`
+
+#### Parameters
+
+- `query` (required): PowerQuery string (e.g., `event.type = 'Process Creation' and tgt.process.cmdline contains:anycase 'whoami'`)
+- `from_date` (required): Query start time in ISO 8601 format (e.g., `2024-01-01T00:00:00Z`)
+- `to_date` (required): Query end time in ISO 8601 format (e.g., `2024-01-02T00:00:00Z`)
+- `site_ids` (optional): Comma-separated site IDs to scope the query
+- `account_ids` (optional): Comma-separated account IDs to scope the query
+- `limit` (optional): Maximum number of rows to return (default: `100`). Appended to the query as `| limit N` when the query has no limit of its own
+- `config_name` (optional): Configuration profile name
+
+#### Example
+
+```json
+{
+  "query": "event.type = 'IP Connect' and event.network.direction = 'OUTGOING' and src.process.name in:anycase ('powershell.exe', 'pwsh.exe') | group connections = count() by dst.ip.address, dst.port.number | sort -connections",
+  "from_date": "2026-03-01T00:00:00Z",
+  "to_date": "2026-03-02T00:00:00Z",
+  "limit": 20
+}
+```
+
+#### Returns
+
+- `columns`: The column names of the result
+- `data`: One object per row, keyed by column name
+
+#### Query Lifecycle
+
+The action starts the PowerQuery, checks its status every 5 seconds (up to 5 minutes), and returns the rows once it finishes. If SentinelOne rejects the query, its error message is returned so the query can be corrected.
+
+---
+
+### 8. Get Alerts
 
 Retrieve cloud detection alerts from SentinelOne with optional filters.
 
@@ -281,6 +321,24 @@ Retrieve cloud detection alerts from SentinelOne with optional filters.
 
 ---
 
+## Query Languages
+
+SentinelOne has two query languages, and a query written in one does not work with the other. Use the action that matches the syntax:
+
+| | S1QL 1.0 (legacy Deep Visibility) | PowerQuery (S1QL 2.0) |
+|---|---|---|
+| **Actions** | `get_events`, `get_events_by_type` | `run_powerquery` |
+| **Field names** | PascalCase: `ProcessCmd`, `DstIP`, `ParentProcessName` | Dotted camelCase: `tgt.process.cmdline`, `dst.ip.address`, `src.process.name` |
+| **Operators** | `ContainsCIS`, `RegExp`, `Is Not Empty` | `contains:anycase`, `matches`, `in:anycase` |
+| **Aggregation** | Not supported | Pipe commands: `\| group`, `\| columns`, `\| sort`, `\| limit` |
+| **Example** | `ProcessCmd ContainsCIS "whoami"` | `event.type = 'Process Creation' and tgt.process.cmdline contains:anycase 'whoami'` |
+
+When Arambh AI generates queries, it uses the syntax of the action it has chosen. Legacy S1QL 1.0 field names are not rejected by PowerQuery; they silently match nothing. Queries that mix the two syntaxes are therefore caught and corrected before they are run.
+
+In PowerQuery, `src.*` is the process performing the action and `tgt.*` is what it acted on. For a **Process Creation** event, `src.process` is the parent and `tgt.process` is the newly started process, so to find a command that was run, filter on `tgt.process.cmdline`.
+
+---
+
 ## Best Practices
 
 ### Query Time Ranges
@@ -291,7 +349,8 @@ Retrieve cloud detection alerts from SentinelOne with optional filters.
 ### Pagination
 
 - `fetch_threats` automatically paginates through all results; avoid setting very large limits unnecessarily
-- For Deep Visibility results, use the `limit` parameter to cap result size and reduce response time
+- For Deep Visibility and PowerQuery results, use the `limit` parameter to cap result size and reduce response time
+- For PowerQuery, prefer `| group` to summarise large result sets rather than returning every raw event
 
 ### API Token Security
 
@@ -305,7 +364,11 @@ Retrieve cloud detection alerts from SentinelOne with optional filters.
 
 ### What permissions does the API token need?
 
-The token's permissions are determined by the SentinelOne user role. For this integration, the account should have read access to threats, events, and alerts. Deep Visibility queries require the Deep Visibility feature to be enabled on your account.
+The token's permissions are determined by the SentinelOne user role. For this integration, the account should have read access to threats, events, and alerts. Deep Visibility and PowerQuery queries require the Deep Visibility feature to be enabled on your account.
+
+### Should I use Get Events or Run PowerQuery?
+
+Use **Run PowerQuery** for new hunts: it supports aggregation, and PowerQuery is SentinelOne's current query language. **Get Events** and **Get Events By Type** remain available for existing S1QL 1.0 queries.
 
 ### Can I use multiple configurations?
 
@@ -318,4 +381,4 @@ Yes, use the `config_name` parameter to maintain multiple configurations (e.g., 
 
 **Back to:** [Integrations Overview](../)
 
-**Last Updated:** March 2026
+**Last Updated:** September 2026
