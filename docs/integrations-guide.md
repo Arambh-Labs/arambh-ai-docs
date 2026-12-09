@@ -16,7 +16,7 @@ Learn how to integrate Arambh AI with various third-party services and platforms
 
 ### 🔒 Security & SIEM
 
-Security Information and Event Management platforms for threat detection and analysis, Eg, Google Chronicle, Microsoft Sentinel, Cisco Splunk, IBM QRadar, etc
+Security Information and Event Management platforms for threat detection and analysis, Eg, Google Chronicle, Microsoft Sentinel, Cisco Splunk, IBM QRadar, [CrowdStrike Falcon Next-Gen SIEM](crowdstrike-falcon-ngsiem), etc
 
 ### 🔥 Network Security
 
