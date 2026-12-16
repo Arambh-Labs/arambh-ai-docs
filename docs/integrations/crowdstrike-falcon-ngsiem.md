@@ -205,10 +205,6 @@ The health check found that the API client lacks a scope. In the Falcon console,
 
 ---
 
-**Related Integrations:**
-- [IBM QRadar](ibm-qradar) - SIEM platform
-- [Google Chronicle SecOps](google-chronicle-secops) - Security log querying
-
 **Back to:** [Integrations Overview](../)
 
 **Last Updated:** December 2026
