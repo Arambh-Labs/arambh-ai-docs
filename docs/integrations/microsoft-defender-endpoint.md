@@ -331,8 +331,10 @@ Run a Kusto Query Language (KQL) Advanced Hunting query across Defender data.
 
 #### Parameters
 
-- `query` (required): The KQL query to execute
+- `query` (required): The KQL query to execute. Time templates such as `{{now - 24h}}` are replaced with a `datetime()` value before the query runs
 - `config_name` (optional): Configuration profile name
+
+Advanced Hunting covers the last 30 days of Defender for Endpoint data, in tables such as `DeviceProcessEvents`, `DeviceNetworkEvents`, `DeviceFileEvents` and `DeviceLogonEvents`. The time column is `Timestamp`.
 
 #### Example
 
@@ -344,10 +346,11 @@ Run a Kusto Query Language (KQL) Advanced Hunting query across Defender data.
 
 #### Returns
 
-The Advanced Hunting response, with the column schema in `Schema` and the rows in `Results`:
+The Advanced Hunting response, with query statistics in `Stats`, the column schema in `Schema` and the rows in `Results`:
 
 ```json
 {
+  "Stats": { "ExecutionTime": 0.011, "dataset_statistics": [{ "table_row_count": 1, "table_size": 9973 }] },
   "Schema": [
     { "Name": "Timestamp", "Type": "DateTime" },
     { "Name": "DeviceName", "Type": "String" }
